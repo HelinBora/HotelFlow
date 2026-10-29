@@ -23,9 +23,9 @@ public class ReservationsController : ControllerBase
     {
         var reservations = await _context.Reservations
             .AsNoTracking()
-            .Include(reservation => reservation.Guest)
-            .Include(reservation => reservation.Room)
-            .OrderBy(reservation => reservation.CheckInDate)
+            .Include(r => r.Guest)
+            .Include(r => r.Room)
+            .OrderBy(r => r.CheckInDate)
             .ToListAsync();
 
         return Ok(reservations);
@@ -36,9 +36,9 @@ public class ReservationsController : ControllerBase
     {
         var reservation = await _context.Reservations
             .AsNoTracking()
-            .Include(reservation => reservation.Guest)
-            .Include(reservation => reservation.Room)
-            .FirstOrDefaultAsync(reservation => reservation.Id == id);
+            .Include(r => r.Guest)
+            .Include(r => r.Room)
+            .FirstOrDefaultAsync(r => r.Id == id);
 
         if (reservation is null)
         {
@@ -72,7 +72,7 @@ public class ReservationsController : ControllerBase
         }
 
         var guest = await _context.Guests
-            .FirstOrDefaultAsync(guest => guest.Id == request.GuestId);
+            .FirstOrDefaultAsync(g => g.Id == request.GuestId);
 
         if (guest is null)
         {
@@ -83,7 +83,7 @@ public class ReservationsController : ControllerBase
         }
 
         var room = await _context.Rooms
-            .FirstOrDefaultAsync(room => room.Id == request.RoomId);
+            .FirstOrDefaultAsync(r => r.Id == request.RoomId);
 
         if (room is null)
         {
@@ -101,13 +101,13 @@ public class ReservationsController : ControllerBase
             });
         }
 
-        var hasConflict = await _context.Reservations.AnyAsync(
-            reservation =>
-                reservation.RoomId == request.RoomId &&
-                (reservation.Status == ReservationStatus.Pending ||
-                 reservation.Status == ReservationStatus.Confirmed) &&
-                reservation.CheckInDate < request.CheckOutDate &&
-                reservation.CheckOutDate > request.CheckInDate);
+        var hasConflict = await _context.Reservations.AnyAsync(r =>
+            r.RoomId == request.RoomId &&
+            (r.Status == ReservationStatus.Pending ||
+             r.Status == ReservationStatus.Confirmed ||
+             r.Status == ReservationStatus.CheckedIn) &&
+            r.CheckInDate < request.CheckOutDate &&
+            r.CheckOutDate > request.CheckInDate);
 
         if (hasConflict)
         {
@@ -120,16 +120,13 @@ public class ReservationsController : ControllerBase
         var reservation = new Reservation
         {
             GuestId = guest.Id,
-            Guest = guest,
             RoomId = room.Id,
-            Room = room,
             CheckInDate = request.CheckInDate,
             CheckOutDate = request.CheckOutDate,
             Status = ReservationStatus.Pending
         };
 
         _context.Reservations.Add(reservation);
-
         await _context.SaveChangesAsync();
 
         return CreatedAtAction(
@@ -151,8 +148,17 @@ public class ReservationsController : ControllerBase
             });
         }
 
+        if (request.Status == ReservationStatus.Completed ||
+            request.Status == ReservationStatus.CheckedIn)
+        {
+            return BadRequest(new
+            {
+                message = "Konaklama durumları check-in ve check-out işlemleriyle değiştirilmelidir."
+            });
+        }
+
         var reservation = await _context.Reservations
-            .FirstOrDefaultAsync(reservation => reservation.Id == id);
+            .FirstOrDefaultAsync(r => r.Id == id);
 
         if (reservation is null)
         {
@@ -162,20 +168,36 @@ public class ReservationsController : ControllerBase
             });
         }
 
-        var isActive =
-            request.Status == ReservationStatus.Pending ||
-            request.Status == ReservationStatus.Confirmed;
-
-        if (isActive)
+        if (reservation.Status == ReservationStatus.Cancelled ||
+            reservation.Status == ReservationStatus.Completed ||
+            reservation.Status == ReservationStatus.CheckedIn)
         {
-            var hasConflict = await _context.Reservations.AnyAsync(
-                other =>
-                    other.Id != id &&
-                    other.RoomId == reservation.RoomId &&
-                    (other.Status == ReservationStatus.Pending ||
-                     other.Status == ReservationStatus.Confirmed) &&
-                    other.CheckInDate < reservation.CheckOutDate &&
-                    other.CheckOutDate > reservation.CheckInDate);
+            return Conflict(new
+            {
+                message = "Bu rezervasyonun durumu bu işlemle değiştirilemez."
+            });
+        }
+
+        if (reservation.Status == ReservationStatus.Confirmed &&
+            request.Status == ReservationStatus.Pending)
+        {
+            return Conflict(new
+            {
+                message = "Onaylanmış rezervasyon tekrar beklemeye alınamaz."
+            });
+        }
+
+        if (request.Status == ReservationStatus.Pending ||
+            request.Status == ReservationStatus.Confirmed)
+        {
+            var hasConflict = await _context.Reservations.AnyAsync(other =>
+                other.Id != id &&
+                other.RoomId == reservation.RoomId &&
+                (other.Status == ReservationStatus.Pending ||
+                 other.Status == ReservationStatus.Confirmed ||
+                 other.Status == ReservationStatus.CheckedIn) &&
+                other.CheckInDate < reservation.CheckOutDate &&
+                other.CheckOutDate > reservation.CheckInDate);
 
             if (hasConflict)
             {
@@ -187,9 +209,125 @@ public class ReservationsController : ControllerBase
         }
 
         reservation.Status = request.Status;
-
         await _context.SaveChangesAsync();
 
         return Ok(reservation);
+    }
+
+    // POST: api/Reservations/{id}/check-in
+    [HttpPost("{id:int}/check-in")]
+    public async Task<IActionResult> CheckIn(int id)
+    {
+        var reservation = await _context.Reservations
+            .Include(r => r.Room)
+            .FirstOrDefaultAsync(r => r.Id == id);
+
+        if (reservation is null)
+        {
+            return NotFound(new
+            {
+                message = "Rezervasyon bulunamadı."
+            });
+        }
+
+        if (reservation.Status != ReservationStatus.Confirmed)
+        {
+            return Conflict(new
+            {
+                message = "Check-in için rezervasyon onaylanmış olmalıdır."
+            });
+        }
+
+        var today = DateOnly.FromDateTime(DateTime.Now);
+
+        if (today < reservation.CheckInDate)
+        {
+            return Conflict(new
+            {
+                message = "Misafirin giriş tarihi henüz gelmedi."
+            });
+        }
+
+        if (today >= reservation.CheckOutDate)
+        {
+            return Conflict(new
+            {
+                message = "Rezervasyonun çıkış tarihi gelmiş veya geçmiş."
+            });
+        }
+
+        if (reservation.Room.Status != RoomStatus.Available)
+        {
+            return Conflict(new
+            {
+                message = "Oda müsait değil; oda durumunu kontrol edin."
+            });
+        }
+
+        var anotherActiveStay = await _context.Reservations.AnyAsync(other =>
+            other.Id != id &&
+            other.RoomId == reservation.RoomId &&
+            other.Status == ReservationStatus.CheckedIn);
+
+        if (anotherActiveStay)
+        {
+            return Conflict(new
+            {
+                message = "Bu odada devam eden başka bir konaklama var."
+            });
+        }
+
+        reservation.Status = ReservationStatus.CheckedIn;
+        reservation.Room.Status = RoomStatus.Occupied;
+
+        await _context.SaveChangesAsync();
+
+        return Ok(new
+        {
+            message = "Check-in başarılı.",
+            reservationId = reservation.Id,
+            roomId = reservation.RoomId,
+            reservationStatus = reservation.Status.ToString(),
+            roomStatus = reservation.Room.Status.ToString()
+        });
+    }
+
+    // POST: api/Reservations/{id}/check-out
+    [HttpPost("{id:int}/check-out")]
+    public async Task<IActionResult> CheckOut(int id)
+    {
+        var reservation = await _context.Reservations
+            .Include(r => r.Room)
+            .FirstOrDefaultAsync(r => r.Id == id);
+
+        if (reservation is null)
+        {
+            return NotFound(new
+            {
+                message = "Rezervasyon bulunamadı."
+            });
+        }
+
+        if (reservation.Status != ReservationStatus.CheckedIn)
+        {
+            return Conflict(new
+            {
+                message = "Check-out için misafirin aktif konaklaması olmalıdır."
+            });
+        }
+
+        reservation.Status = ReservationStatus.Completed;
+        reservation.Room.Status = RoomStatus.Cleaning;
+
+        await _context.SaveChangesAsync();
+
+        return Ok(new
+        {
+            message = "Check-out başarılı. Oda temizliğe alındı.",
+            reservationId = reservation.Id,
+            roomId = reservation.RoomId,
+            reservationStatus = reservation.Status.ToString(),
+            roomStatus = reservation.Room.Status.ToString()
+        });
     }
 }

@@ -154,4 +154,52 @@ public class RoomsController : ControllerBase
 
         return Ok(room);
     }
+
+    [HttpPost("{id:int}/cleaning-complete")]
+public async Task<IActionResult> CompleteCleaning(int id)
+{
+    var room = await _context.Rooms
+        .FirstOrDefaultAsync(room => room.Id == id);
+
+    if (room is null)
+    {
+        return NotFound(new
+        {
+            message = "Oda bulunamadı."
+        });
+    }
+
+    if (room.Status != RoomStatus.Cleaning)
+    {
+        return Conflict(new
+        {
+            message = "Yalnızca temizlik bekleyen odalar müsait hâle getirilebilir."
+        });
+    }
+
+    var hasCheckedInGuest = await _context.Reservations
+        .AnyAsync(reservation =>
+            reservation.RoomId == id &&
+            reservation.Status == ReservationStatus.CheckedIn);
+
+    if (hasCheckedInGuest)
+    {
+        return Conflict(new
+        {
+            message = "Odada konaklayan bir misafir bulunduğu için işlem yapılamaz."
+        });
+    }
+
+    room.Status = RoomStatus.Available;
+
+    await _context.SaveChangesAsync();
+
+    return Ok(new
+    {
+        message = "Oda temizlendi ve müsait duruma getirildi.",
+        room.Id,
+        room.RoomNumber,
+        status = room.Status.ToString()
+    });
+}
 }

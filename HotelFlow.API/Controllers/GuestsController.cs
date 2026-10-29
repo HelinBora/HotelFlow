@@ -4,9 +4,11 @@ using HotelFlow.API.DTOs;
 using HotelFlow.API.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authorization;
 
 namespace HotelFlow.API.Controllers;
 
+[Authorize]
 [ApiController]
 [Route("api/[controller]")]
 public class GuestsController : ControllerBase
@@ -47,9 +49,9 @@ public class GuestsController : ControllerBase
         return Ok(guest);
     }
 
+    [Authorize(Roles = "Admin,Reception")]
     [HttpPost]
-    public async Task<ActionResult<Guest>> Create(
-        CreateGuestRequest request)
+    public async Task<ActionResult<Guest>> Create(CreateGuestRequest request)
     {
         var guest = new Guest
         {

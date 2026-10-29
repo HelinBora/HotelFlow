@@ -1,10 +1,11 @@
-
 using HotelFlow.API.Models;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace HotelFlow.API.Data;
 
-public class HotelFlowDbContext : DbContext
+public class HotelFlowDbContext
+    : IdentityDbContext<ApplicationUser>
 {
     public HotelFlowDbContext(
         DbContextOptions<HotelFlowDbContext> options)
@@ -13,9 +14,7 @@ public class HotelFlowDbContext : DbContext
     }
 
     public DbSet<Room> Rooms => Set<Room>();
-
     public DbSet<Guest> Guests => Set<Guest>();
-
     public DbSet<Reservation> Reservations => Set<Reservation>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

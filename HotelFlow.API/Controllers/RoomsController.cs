@@ -4,9 +4,11 @@ using HotelFlow.API.Models;
 using HotelFlow.API.DTOs;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authorization;
 
 namespace HotelFlow.API.Controllers;
 
+[Authorize]
 [ApiController]
 [Route("api/[controller]")]
 public class RoomsController : ControllerBase
@@ -50,6 +52,7 @@ public class RoomsController : ControllerBase
     }
 
     // POST: api/Rooms
+    [Authorize(Roles = "Admin,Reception")]
     [HttpPost]
     public async Task<ActionResult<Room>> Create(
         CreateRoomRequest request)
@@ -84,6 +87,7 @@ public class RoomsController : ControllerBase
 
     // PUT: api/Rooms/1
     // Oda bilgilerini günceller; durum ayrı endpoint'ten değiştirilir.
+    [Authorize(Roles = "Admin,Reception")]
     [HttpPut("{id:int}")]
     public async Task<IActionResult> Update(
         int id,
@@ -124,6 +128,7 @@ public class RoomsController : ControllerBase
 
     // PATCH: api/Rooms/1/status
     // Yalnızca odanın durumunu günceller.
+    [Authorize(Roles = "Admin,Housekeeping")]
     [HttpPatch("{id:int}/status")]
     public async Task<IActionResult> UpdateStatus(
         int id,
@@ -155,7 +160,9 @@ public class RoomsController : ControllerBase
         return Ok(room);
     }
 
-    [HttpPost("{id:int}/cleaning-complete")]
+    // POST: api/Rooms/1/cleaning-complete
+[Authorize(Roles = "Admin,Housekeeping")]
+[HttpPost("{id:int}/cleaning-complete")]
 public async Task<IActionResult> CompleteCleaning(int id)
 {
     var room = await _context.Rooms

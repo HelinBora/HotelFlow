@@ -4,9 +4,11 @@ using HotelFlow.API.DTOs;
 using HotelFlow.API.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authorization;
 
 namespace HotelFlow.API.Controllers;
 
+[Authorize]
 [ApiController]
 [Route("api/[controller]")]
 public class ReservationsController : ControllerBase
@@ -51,6 +53,7 @@ public class ReservationsController : ControllerBase
         return Ok(reservation);
     }
 
+    [Authorize(Roles = "Admin,Reception")]
     [HttpPost]
     public async Task<ActionResult<Reservation>> Create(
         CreateReservationRequest request)
@@ -135,6 +138,7 @@ public class ReservationsController : ControllerBase
             reservation);
     }
 
+    [Authorize(Roles = "Admin,Reception")]
     [HttpPatch("{id:int}/status")]
     public async Task<IActionResult> UpdateStatus(
         int id,
@@ -215,6 +219,7 @@ public class ReservationsController : ControllerBase
     }
 
     // POST: api/Reservations/{id}/check-in
+    [Authorize(Roles = "Admin,Reception")]
     [HttpPost("{id:int}/check-in")]
     public async Task<IActionResult> CheckIn(int id)
     {
@@ -293,6 +298,7 @@ public class ReservationsController : ControllerBase
     }
 
     // POST: api/Reservations/{id}/check-out
+    [Authorize(Roles = "Admin,Reception")]
     [HttpPost("{id:int}/check-out")]
     public async Task<IActionResult> CheckOut(int id)
     {

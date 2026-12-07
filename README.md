@@ -1,198 +1,115 @@
-\# HotelFlow — Hotel Management REST API
+# HotelFlow — Hotel Management REST API
 
+HotelFlow is a hotel management backend API built with **C# and ASP.NET Core Web API (.NET 10)**. It models core hotel operations including room and guest management, reservations, staff authentication, role-based authorization, and room cleaning workflows.
 
+**Project status:** Portfolio project under active development.
 
-HotelFlow is a backend-focused hotel management API built with ASP.NET Core. It provides room and guest management, reservation workflows, staff authentication, and role-based authorization.
+## Features
 
+### Room management
+- List rooms and retrieve a room by ID.
+- Create and update room records.
+- Update room status.
+- Complete a cleaning workflow and return a room to the available state, subject to validation.
 
+### Guest management
+- List guests and retrieve a guest by ID.
+- Create guest records.
 
-\## Features
+### Reservation management
+- List reservations and retrieve a reservation by ID.
+- Create reservations after validating guest, room, date range, room status, and overlapping active reservations.
+- Update reservation status with transition checks.
+- Check guests in and out.
+- On check-out, move the room to the cleaning state.
 
+### Authentication and authorization
+- ASP.NET Core Identity for staff accounts and role management.
+- JWT Bearer authentication.
+- Role-based access for **Admin**, **Reception**, and **Housekeeping**.
+- Admin-only staff creation for Reception and Housekeeping roles.
+- An authenticated current-user endpoint.
+- Password policy requiring at least 12 characters, uppercase and lowercase letters, a digit, and a non-alphanumeric character.
+- Development-only Swagger UI with Bearer token authorization support.
 
+## Technology stack
+- C#
+- .NET 10 / ASP.NET Core Web API
+- Entity Framework Core 10
+- Microsoft SQL Server
+- ASP.NET Core Identity
+- JWT Bearer Authentication
+- Swagger / OpenAPI
 
-\- \*\*Room management:\*\* Create, list, retrieve, and update rooms.
-
-\- \*\*Guest management:\*\* Manage guest records.
-
-\- \*\*Reservation management:\*\* Create reservations and manage reservation statuses.
-
-\- \*\*Availability validation:\*\* Prevent overlapping reservations for the same room.
-
-\- \*\*Check-in and check-out:\*\* Support reservation lifecycle operations.
-
-\- \*\*Room cleaning workflow:\*\* Update room status after cleaning.
-
-\- \*\*Authentication:\*\* JWT-based staff login.
-
-\- \*\*Authorization:\*\* Role-based access for Admin, Reception, and Housekeeping.
-
-\- \*\*API documentation:\*\* Swagger UI with JWT authorization support.
-
-
-
-\## Tech Stack
-
-
-
-\- C#
-
-\- .NET 10 / ASP.NET Core Web API
-
-\- Entity Framework Core
-
-\- Microsoft SQL Server
-
-\- ASP.NET Core Identity
-
-\- JWT Bearer Authentication
-
-\- Swagger / OpenAPI
-
-
-
-\## Roles and Permissions
-
-
-
+## Role overview
 | Role | Main permissions |
-
 |---|---|
-
 | Admin | Manage rooms, guests, reservations, and staff |
+| Reception | Create rooms, guests, and reservations; manage reservation status and check-in/check-out |
+| Housekeeping | View rooms and manage room status and cleaning completion |
 
-| Reception | Handle guest and reservation operations; access room information |
+Authorization is enforced through controller and action-level authorization attributes.
 
-| Housekeeping | View rooms and manage cleaning-related room statuses |
-
-
-
-Authorization is enforced through API policies and role attributes.
-
-
-
-\## Getting Started
-
-
-
-\### Prerequisites
-
-
-
-\- .NET 10 SDK
-
-\- Microsoft SQL Server
-
-\- Git
-
-
-
-\### Setup
-
-
-
-1\. Clone the repository:
-
-
-
-&#x20;  ```bash
-
-&#x20;  git clone https://github.com/HelinBora/HotelFlow.git
-
-&#x20;  cd HotelFlow
-
-&#x20;  ```
-
-
-
-2\. Configure the database connection string and JWT settings using .NET User Secrets or environment variables. Do not commit credentials or signing keys.
-
-
-
-3\. Apply the Entity Framework Core migrations, if they are not applied automatically by the application:
-
-
-
-&#x20;  ```bash
-
-&#x20;  dotnet ef database update --project HotelFlow.API
-
-&#x20;  ```
-
-
-
-4\. Run the API:
-
-
-
-&#x20;  ```bash
-
-&#x20;  dotnet run --project HotelFlow.API
-
-&#x20;  ```
-
-
-
-5\. Open Swagger UI at the local URL shown in the application output, typically:
-
-
-
-&#x20;  `http://localhost:5043/swagger`
-
-
-
-\## Authentication
-
-
-
-1\. Send a `POST` request to `/api/Auth/login` with staff credentials.
-
-2\. Copy the `accessToken` returned by the API.
-
-3\. Click \*\*Authorize\*\* in Swagger UI and enter the token.
-
-4\. Call the endpoints allowed for the authenticated user's role.
-
-
-
-Never publish real passwords, access tokens, or JWT signing keys.
-
-
-
-\## Main API Areas
-
-
-
+## Main API areas
 | Area | Purpose |
-
 |---|---|
+| /api/Auth | Staff login, staff creation, current-user information |
+| /api/Rooms | Room listing, creation, update, status and cleaning workflow |
+| /api/Guests | Guest listing, retrieval and creation |
+| /api/Reservations | Reservation listing, creation, status updates, check-in and check-out |
 
-| `/api/Auth` | Staff login, staff management, and current-user information |
+## Getting started
 
-| `/api/Rooms` | Room listing and room management |
+### Prerequisites
+- .NET 10 SDK
+- Microsoft SQL Server
+- Git
+- EF Core CLI (for database migrations)
 
-| `/api/Guests` | Guest management |
+### 1. Clone the repository
 
-| `/api/Reservations` | Reservation creation and lifecycle operations |
+    git clone https://github.com/HelinBora/HotelFlow.git
+    cd HotelFlow
 
+### 2. Configure secrets
+Configure these values through .NET User Secrets or environment variables:
 
+- ConnectionStrings:DefaultConnection
+- Jwt:Key
+- Jwt:Issuer
+- Jwt:Audience
+- AdminUser:Email
+- AdminUser:Password
 
-See the Swagger documentation for the available operations and request schemas.
+Do not commit database credentials, administrator passwords, JWT signing keys, or real access tokens.
 
+### 3. Apply database migrations
 
+    dotnet ef database update --project HotelFlow.API
 
-\## Project Goals
+### 4. Run the API
 
+    dotnet run --project HotelFlow.API
 
+In the current local launch configuration, Swagger UI is available at http://localhost:5043/swagger. The address may differ depending on the launch profile.
 
-This project demonstrates practical backend development skills, including REST API design, relational data access, authentication, authorization, validation, and reservation conflict handling.
+## Authentication flow
+1. Send a POST request to /api/Auth/login with staff credentials.
+2. Copy the returned accessToken.
+3. In Swagger UI, select **Authorize** and provide the Bearer token.
+4. Call endpoints permitted for the authenticated user's role.
 
+The initial Admin account and the three roles are seeded from configuration at application startup. Set the initial administrator credentials securely before running the application.
 
+## Reservation workflow
+A reservation request validates that the guest and room exist, the check-out date is later than the check-in date, the selected room is not in maintenance, and no overlapping Pending, Confirmed, or CheckedIn reservation exists for the same room.
 
-\## Status
+Check-in requires a confirmed reservation, a valid stay date, and an available room. Check-out marks the reservation as completed and moves the room into cleaning. Housekeeping can complete cleaning to make the room available again.
 
+## Current development notes
+The repository contains API controllers, DTOs, an Entity Framework Core data context, migrations, Identity seeding, and JWT configuration.
 
+Further development and hardening areas include automated integration tests, concurrency-safe reservation creation, richer validation and error handling, deployment configuration, and operational documentation.
 
-Portfolio project — under active development.
-
-
-
+**Developer:** [Helin Bora](https://github.com/HelinBora)  
+**Repository:** [HelinBora/HotelFlow](https://github.com/HelinBora/HotelFlow)
